@@ -19,7 +19,7 @@ after-startup-command = []
 exec-on-workspace-change = [
     '/bin/bash',
     '-c',
-    'sketchybar --trigger aerospace_workspace_change FOCUSED_WORKSPACE=$AEROSPACE_FOCUSED_WORKSPACE',
+    'sketchybar --trigger aerospace_workspace_change FOCUSED_WORKSPACE="$AEROSPACE_FOCUSED_WORKSPACE"',
 ]
 
 # Start AeroSpace at login
@@ -152,7 +152,7 @@ cmd-h = [] # Disable "hide application"
 
 [mode.disabled.binding]
 # Only bind the key to switch back to main mode
-alt-backtick = "mode main"
+alt-sectionSign = "mode main"
 
 
 [workspace-to-monitor-force-assignment]

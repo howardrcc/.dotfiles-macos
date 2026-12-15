@@ -3,9 +3,8 @@ local icons = require("icons")
 local settings = require("settings")
 local app_icons = require("helpers.app_icons")
 
-local item_order = ""
-
-sbar.exec("aerospace list-workspaces --all", function(spaces)
+local function create_spaces(spaces)
+  local item_order = ""
   for space_name in spaces:gmatch("[^\r\n]+") do
     local space = sbar.add("item", "space." .. space_name, {
       icon = {
@@ -90,4 +89,26 @@ sbar.exec("aerospace list-workspaces --all", function(spaces)
     item_order = item_order .. " " .. space.name .. " " .. space_padding.name
   end
   sbar.exec("sketchybar --reorder apple " .. item_order .. " front_app")
-end)
+  sbar.trigger("space_windows_change")
+  sbar.exec("aerospace list-workspaces --focused", function(focused)
+    local name = focused:match("[^\r\n]+")
+    if name then
+      sbar.trigger("aerospace_workspace_change", { FOCUSED_WORKSPACE = name })
+    end
+  end)
+end
+
+-- At login SketchyBar can start before AeroSpace opens its socket.
+local retry_delay = 1
+local function load_spaces()
+  sbar.exec("aerospace list-workspaces --all", function(spaces)
+    if spaces:find("%S") then
+      create_spaces(spaces)
+    else
+      sbar.delay(retry_delay, load_spaces)
+      retry_delay = math.min(retry_delay * 2, 30)
+    end
+  end)
+end
+
+load_spaces()
