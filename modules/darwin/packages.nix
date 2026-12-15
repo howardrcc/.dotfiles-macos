@@ -6,6 +6,7 @@
     coreutils
     curl
     wget
+    aria2 # Fast multi-connection downloader (auto-detected by `xcodes` for Xcode downloads)
     ripgrep
     fd
     eza

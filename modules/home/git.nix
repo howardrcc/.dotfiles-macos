@@ -3,6 +3,7 @@
 {
   programs.git = {
     enable = true;
+    lfs.enable = true; # installs git-lfs and writes the filter.lfs.* config
     ignores = [ "**/.claude/settings.local.json" ];
     settings = {
       user.name = "Howard Ching Chung";
