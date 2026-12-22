@@ -24,7 +24,6 @@
       "lua" # Required by sketchybar launchd service (Nix lua not in launchd PATH)
       "unixodbc" # ODBC headers/libs for the `odbc` R package (~/workspace/dwhr)
       "stripe/stripe-cli/stripe" # Stripe CLI via official tap
-      "xcodes" # Xcode version manager (Homebrew has 2.2.x vs older nixpkgs 1.6.x; avoids mas App Store ceiling on Sequoia)
     ];
 
 
@@ -50,7 +49,6 @@ casks = [
       "antigravity"
       "codex"
       "r-app" # CRAN binary R 4.4+ for ~/workspace/dwhr development (CRAN-target package)
-      "xcodes-app" # Xcodes GUI — required for Apple IDs with hardware security keys (YubiKey)
 
       # Game dev / 3D
       "godot" # Godot 4 (GDScript) for ~/workspace/the-golden-age; nixpkgs godot_4 is Linux-only
@@ -70,6 +68,7 @@ casks = [
 
       # Media
       "spotify"
+      "vlc" # Video player (mkv etc.); nixpkgs vlc is Linux-only
       "moonlight" # Game streaming client (GameStream/Sunshine) — v6.1.0
 
       # Input / System utilities
