@@ -8,76 +8,40 @@ SketchyBar is not the cause: its bar resized correctly every time.
 
 **Workaround in this repo:** `sketchybar/config/items/aerospace_display.lua` waits 2 seconds after the screen layout changes, then runs `helpers/restart_aerospace.sh`. That restarts AeroSpace and moves windows back to their workspaces. Custom tile sizes reset, and nested splits may be flattened.
 
-**Remove it when** AeroSpace or macOS fixes this. To check: disable the `require("items.aerospace_display")` line in `items/init.lua`, rebuild, mirror to a display with another resolution, and see whether windows stay still.
+**Remove it when** an AeroSpace release fixes this. To check: disable the `require("items.aerospace_display")` line in `items/init.lua`, rebuild, mirror to a display with another resolution, and see whether windows stay still.
 
-**Status (2026-12-22):** tested with a virtual 1920x1080 display, not yet on the real TV. The bug report below has not been posted.
+**Status (2026-12-22):** tested with a virtual 1920x1080 display, not yet on the real TV. The comment below has not been posted.
 
-## Draft bug report
+## Root cause
 
-Post in <https://github.com/nikitabobko/AeroSpace/discussions/categories/potential-bugs> (bugs go in Discussions, not Issues).
+This is an AeroSpace bug, already reported upstream. AeroSpace 0.22 keeps a copy of each monitor's info (`Monitor._info`) and tiles from that copy. `gcMonitors()` only refreshes it when the **number** of monitors changes, or when a monitor's top-left corner isn't found.
 
-**Title:** Windows jump continuously after mirroring to a display with a different resolution (stale screen size)
+Mirroring swaps one display at (0,0) for another at (0,0). The count is still 1 and the corner is the same, so the old size stays. `list-monitors` and the per-monitor gap lookup read the live screens, which is why those showed the new display.
 
-### Description
+- [#2469](https://github.com/nikitabobko/AeroSpace/discussions/2469): same bug when swapping the only monitor (closest match)
+- [#2404](https://github.com/nikitabobko/AeroSpace/discussions/2404), [#2452](https://github.com/nikitabobko/AeroSpace/discussions/2452): same stale copy, other triggers. #2452 reports it as a regression since 0.22; 0.21.3-Beta was fine
+- Proposed fixes: [#2470](https://github.com/nikitabobko/AeroSpace/pull/2470), [#2405](https://github.com/nikitabobko/AeroSpace/pull/2405)
 
-When the built-in display is mirrored to a display with a different resolution, AeroSpace keeps tiling for the previous screen size. The resulting frames don't fit the new screen, so windows keep jumping between two positions until mirroring stops.
+## Draft comment for #2469
 
-`aerospace list-monitors` does show the new monitor name, and the per-monitor gap for the new monitor is applied. Only the size is out of date.
+A new report would be a duplicate, so this is written as a comment.
 
-### Environment
-
-- AeroSpace 0.22.2-Beta (`fe2dc612`), also seen on 0.22.1-Beta (`381b3e2b`)
-- macOS 27.3, Apple M3 MacBook Pro with notch
-- Menu bar set to auto-hide
-- Built-in display: 1800x1169, `visibleFrame` height 1131 (38pt notch inset)
-- Mirror target: 1920x1080, no notch
-
-Relevant config:
-
-```toml
-[gaps]
-outer.top = [{ monitor."^built-in retina display$" = 1 }, 40]
-outer.left = 1
-outer.right = 1
-outer.bottom = 1
-inner.horizontal = 1
-inner.vertical = 1
-```
-
-### Steps to reproduce
-
-1. Start AeroSpace on the built-in display with two windows tiled side by side.
-2. Mirror the built-in display to a 1920x1080 display, with the 1920x1080 display as the primary.
-3. Watch the tiled windows.
-
-I first saw the flicker with a real TV. The measurements below come from a virtual 1920x1080 display (`CGVirtualDisplay`), mirrored with `CGConfigureDisplayMirrorOfDisplay` and `kCGConfigureForSession`.
-
-### Expected
-
-Windows are tiled for 1920x1080 and stay still.
-
-### Actual
-
-Frames of the right-hand window, sampled about every 50 ms with `CGWindowListCopyWindowInfo`:
-
-| State | x, y | Size |
-|---|---|---|
-| Before mirroring | 900, 39 | 899x1128 |
-| Mirrored, alternating | 900, 0 and 900, 78 | 899x1080 |
-| Mirrored, after restarting AeroSpace | 960, 40 | 958x1038 |
-
-- The width still matches an 1800pt screen.
-- y = 78 matches the old 38pt notch inset plus the new monitor's 40pt gap.
-- After mirroring stops, the reverse can happen: AeroSpace tiles for 1920x1080 on the 1800x1169 screen, so windows run off the screen.
-
-### What does and doesn't clear it
-
-- `aerospace reload-config`: no effect.
-- Restarting AeroSpace: fixes it until the next resolution change.
-- Turning mirroring off and on again: fixed it in the one test I ran.
-
-### Possible cause
-
-`MonitorInfo.swift` reads `NSScreen.screens` on every access, so AeroSpace itself doesn't seem to cache the size. A new process started while mirrored reports the correct `NSScreen` frame (1920x1080). This suggests that `NSScreen` returns a stale `frame` and `visibleFrame` in processes that were already running, which would be a macOS bug. I haven't confirmed that inside AeroSpace.
-
-If so, comparing `NSScreen.frame` with `CGDisplayBounds` for the same display might detect it.
+> Another trigger for the same bug, still present in 0.22.2-Beta (`fe2dc612`): mirroring the built-in display to a display with a different resolution.
+>
+> Setup: macOS 27.3, M3 MacBook Pro with notch, menu bar set to auto-hide. Built-in display 1800x1169, mirrored to a 1920x1080 display that is the primary. `outer.top` is 1 for the built-in display and 40 for others.
+>
+> Here the windows don't just keep the wrong size, they jump continuously. The old frame is too tall for the new screen, so macOS moves the window up and AeroSpace moves it back down, until mirroring stops.
+>
+> Right-hand window of two tiles, sampled about every 50 ms with `CGWindowListCopyWindowInfo`:
+>
+> | State | x, y | Size |
+> |---|---|---|
+> | Before mirroring | 900, 39 | 899x1128 |
+> | Mirrored, alternating | 900, 0 and 900, 78 | 899x1080 |
+> | Mirrored, after restarting AeroSpace | 960, 40 | 958x1038 |
+>
+> y = 78 is the old 38pt notch inset plus the new monitor's 40pt gap, so the gap is resolved for the new monitor while the rect is still the old one.
+>
+> `reload-config` doesn't help. Restarting AeroSpace does, until the next change.
+>
+> I first saw this with a real TV. These measurements are from a virtual display (`CGVirtualDisplay`) mirrored with `CGConfigureDisplayMirrorOfDisplay`.
