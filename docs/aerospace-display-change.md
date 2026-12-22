@@ -14,7 +14,7 @@ SketchyBar is not the cause: its bar resized correctly every time.
 
 ## Draft bug report
 
-For <https://github.com/nikitabobko/AeroSpace>.
+Post in <https://github.com/nikitabobko/AeroSpace/discussions/categories/potential-bugs> (bugs go in Discussions, not Issues).
 
 **Title:** Windows jump continuously after mirroring to a display with a different resolution (stale screen size)
 
