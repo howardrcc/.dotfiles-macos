@@ -7,7 +7,11 @@
 -- INFO going from 0 to a display index. Rebuild the windows at that point.
 local watchdog = sbar.add("item", { drawing = false, updates = true })
 
+-- Bumped to cancel any fallback rebuild that is still pending.
+local generation = 0
+
 local function rebuild_bar(reason)
+  generation = generation + 1
   io.write(os.date("%Y-%m-%d %H:%M:%S"), " [bar_watchdog] rebuild: ", reason, "\n")
   io.flush()
   -- Changing any bar property recreates all bar windows. shadow is cosmetic
@@ -26,7 +30,13 @@ watchdog:subscribe("display_change", function(env)
 end)
 
 -- Fallback in case the display_change above is missed: rebuild once the
--- display has had time to come up after a wake.
+-- display has had time to come up after a wake. Connecting a display sends a
+-- burst of wake events; every rebuild flashes the bar, so only the last event
+-- of a burst gets one.
 watchdog:subscribe("system_woke", function()
-  sbar.delay(5, function() rebuild_bar("system woke") end)
+  generation = generation + 1
+  local scheduled = generation
+  sbar.delay(5, function()
+    if scheduled == generation then rebuild_bar("system woke") end
+  end)
 end)

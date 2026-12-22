@@ -1,4 +1,5 @@
 require("items.bar_watchdog")
+require("items.aerospace_display")
 require("items.apple")
 require("items.spaces")
 require("items.front_app")
